@@ -290,5 +290,11 @@
   });
 </script>
 >>>>>>> Stashed changes
+<script>
+/* Android visitors: the download buttons go to Google Play (the side by side store badges stay as they are) */
+(function(){if(!/Android/i.test(navigator.userAgent))return;var P='https://play.google.com/store/apps/details?id=com.pick1.app';
+document.querySelectorAll('a[href*="apps.apple.com"]').forEach(function(a){if(a.closest('.store-cta'))return;a.href=P;
+if(/APP STORE/i.test(a.textContent))a.textContent=a.textContent.replace(/ON THE APP STORE/i,'ON GOOGLE PLAY').replace(/on the App Store/i,'on Google Play');});})();
+</script>
 </body>
 </html>
