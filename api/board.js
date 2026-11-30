@@ -4,7 +4,8 @@
 // Reads the public picks table with the app's public (anon) key; voided picks
 // are hidden by the table's own policy. Cached 10 minutes at the edge.
 
-const SB = 'https://lgnjawngkiamlngcffrk.supabase.co/rest/v1/picks';
+const REST = 'https://lgnjawngkiamlngcffrk.supabase.co/rest/v1/';
+const SB = REST + 'picks';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxnbmphd25na2lhbWxuZ2NmZnJrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczNzE5MTIsImV4cCI6MjA5Mjk0NzkxMn0.JgIspzgxL3YaMuq_I5gdvh67AJN09kimJSOnM_uJaD4';
 const SPORTS = ['basketball', 'football', 'soccer', 'hockey', 'baseball', 'f1', 'tennis', 'combat', 'cricket', 'golf'];
 const NAMES = { basketball: 'Basketball', football: 'Football', soccer: 'Soccer', hockey: 'Hockey', baseball: 'Baseball', f1: 'Race', tennis: 'Tennis', combat: 'Fight', cricket: 'Cricket', golf: 'Golf' };
@@ -31,11 +32,17 @@ module.exports = async (req, res) => {
   res.setHeader('content-type', 'application/json; charset=utf-8');
   try {
     const now = new Date().toISOString();
-    const [rows, wins, next] = await Promise.all([
+    // Spread banner: on while the app's own switch row ('spread' in affiliate_partners) is readable
+    const spreadRow = fetch(REST + 'affiliate_partners?id=eq.spread&select=affiliate_url,markets', { headers: { apikey: ANON, authorization: 'Bearer ' + ANON } })
+      .then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    const [rows, wins, next, spread] = await Promise.all([
       settled(),
       get('select=home_team,away_team,pick,league,sport,game_date,home_score,away_score,home_logo,away_logo,probability&result=eq.win&home_score=not.is.null&order=game_date.desc,start_time.desc&limit=12'),
       get('select=home_team,away_team,league,sport,game_date,start_time,home_logo,away_logo&result=eq.pending&game_date=gte.' + now.slice(0, 10) + '&order=game_date.asc,start_time.asc&limit=40'),
+      spreadRow,
     ]);
+    const sp = spread[0];
+    const spreadUrl = sp && /^https:\/\//.test(sp.affiliate_url || '') && (sp.markets || []).includes('*') ? sp.affiliate_url : null;
     const tally = (list) => { const w = list.filter((r) => r.result === 'win').length; return { w, l: list.length - w }; };
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
     const bySport = SPORTS.map((s) => ({ sport: s, name: NAMES[s], ...tally(rows.filter((r) => r.sport === s)) }))
@@ -47,6 +54,7 @@ module.exports = async (req, res) => {
       bySport,
       wins: wins.filter((p) => SPORTS.includes(p.sport)).slice(0, 10),
       next: next.filter((p) => SPORTS.includes(p.sport)).map((p) => ({ ...p, sportName: NAMES[p.sport] })),
+      spread: spreadUrl ? { url: spreadUrl.replace('https://thesharpfund.fly.dev', 'https://spreadbets.xyz') } : null,
       at: now,
     }));
   } catch (e) {
